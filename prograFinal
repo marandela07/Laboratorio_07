@@ -1,0 +1,167 @@
+//.:・°☆.。.:・°☆.。.:・°☆.。.:・°☆*:.・°☆.。.:・°☆.。.:・°☆.。.:・°☆*:.
+//Universidad del Valle de Guatemala
+//Maryela Morales #23726
+//Electrónica Digital 02
+//23/03/25
+//Laboratorio 06
+
+//.:・°☆.。.:・°☆.。.:・°☆.。.:・°☆*:.・°☆.。.:・°☆.。.:・°☆.。.:・°☆*:.
+//librerías 
+#include <Arduino.h>
+#include <stdint.h>
+//Incluir librería LiquidCrystal
+#include <LiquidCrystal.h>
+
+//.:・°☆.。.:・°☆.。.:・°☆.。.:・°☆*:.・°☆.。.:・°☆.。.:・°☆.。.:・°☆*:.
+//definición de pines
+//LCD
+//Definición de pines LCD
+#define rs 18
+#define en 19
+#define d4 25
+#define d5 26
+#define d6 27
+#define d7 14
+
+//Potenciometros
+#define potRojo 33
+#define potVerde 32
+
+int valorR = 0;
+int valorV = 0;
+int valorA = 0; //azul 
+//LEDs
+#define led_3 5 //rojo
+#define led_2 4 //verde
+#define led_1 2 //azul
+
+//PWM LEDs
+#define pwmChannel1 0
+#define pwmChannel2 1
+#define pwmChannel4 4
+#define freqPWM 100
+#define resoPWM 8
+
+const int maxVal = 255;
+const int minVal = 0;
+
+uint8_t contador = 0;
+volatile uint32_t lastTime = 0;
+
+
+//.:・°☆.。.:・°☆.。.:・°☆.。.:・°☆*:.・°☆.。.:・°☆.。.:・°☆.。.:・°☆*:.
+//prototipos de funciones
+
+//.:・°☆.。.:・°☆.。.:・°☆.。.:・°☆*:.・°☆.。.:・°☆.。.:・°☆.。.:・°☆*:.
+//variables globales
+
+//Instanciar objeto LCD
+LiquidCrystal lcd(rs, en, d4, d5, d6, d7);
+
+//.:・°☆.。.:・°☆.。.:・°☆.。.:・°☆*:.・°☆.。.:・°☆.。.:・°☆.。.:・°☆*:.
+//otras funciones
+void initPWM(){
+  ledcSetup(pwmChannel1, freqPWM, resoPWM);
+  ledcAttachPin(led_1, pwmChannel1);
+  ledcWrite(pwmChannel1, 0);
+
+  ledcSetup(pwmChannel2, freqPWM, resoPWM);
+  ledcAttachPin(led_2, pwmChannel2);
+  ledcWrite(pwmChannel2, 0);
+
+  ledcSetup(pwmChannel4, freqPWM, resoPWM);
+  ledcAttachPin(led_3, pwmChannel4);
+  ledcWrite(pwmChannel4, 0);
+}
+
+void contadorAzul() {
+  if (Serial.available() > 0) {
+    char comando = Serial.read();
+    
+    if (comando == '+') {
+      contador++;
+      if (contador > 255) {contador = 255;
+       } // Tope superior
+      valorA = contador;
+      Serial.print("Azul: ");
+      Serial.println(valorA);
+    }
+    else if (comando == '-') {
+      contador--;
+      if (contador < 0) {contador = 0;
+       } // Tope inferior
+      valorA = contador;
+      Serial.print("Azul: ");
+      Serial.println(valorA);
+    }
+    
+    // Limpiar buffer serial
+    while (Serial.available() > 0) {
+      Serial.read();
+    }
+  }
+}
+
+//.:・°☆.。.:・°☆.。.:・°☆.。.:・°☆*:.・°☆.。.:・°☆.。.:・°☆.。.:・°☆*:.
+//ISRS de interrupción
+
+//.:・°☆.。.:・°☆.。.:・°☆.。.:・°☆*:.・°☆.。.:・°☆.。.:・°☆.。.:・°☆*:.
+//configuración 
+void setup(){
+   Serial.begin(115200); // Inicializar UART
+
+   //PASO 04. Inicializar LCD
+  lcd.begin(16, 2);
+  //PASO 05. Definir la posición del cursor
+  lcd.setCursor(0, 0);
+  initPWM();
+}
+
+//.:・°☆.。.:・°☆.。.:・°☆.。.:・°☆*:.・°☆.。.:・°☆.。.:・°☆.。.:・°☆*:.
+//loop
+void loop(){
+   //Lectura de los potenciometros PARTE A
+  int potR = analogRead(potRojo);
+  int potV = analogRead(potVerde);
+
+  // Escalar valores a 0-255
+  valorR = map(potR, 0, 4095, 0, 255);
+  valorV = map(potV, 0, 4095, 0, 255);
+
+  // Enviar valores a la terminal
+  Serial.print("Rojo: "); Serial.print(valorR);
+  Serial.print(" Verde: "); Serial.print(valorV);
+  Serial.print(" Azul: "); Serial.println(valorA);
+  delay(500);
+
+  ledcWrite(pwmChannel1, valorA);
+  ledcWrite(pwmChannel2, valorV);
+  ledcWrite(pwmChannel4, valorR);
+
+
+  //PARTE C
+   uint32_t CurrentTime = millis();
+if (CurrentTime - lastTime > 500) {
+  lcd.clear();
+
+  lcd.setCursor(0,0);
+  lcd.print("R:");
+  lcd.setCursor(2,0);
+  lcd.print(valorR);
+
+  lcd.setCursor(7,0);
+  lcd.print("V:");
+  lcd.setCursor(9,0);
+  lcd.print(valorV);
+
+  lcd.setCursor(0,1);
+  lcd.print("A:");
+  lcd.setCursor(2,1);
+  lcd.print(valorA);
+
+  lastTime=CurrentTime;
+}
+
+ contadorAzul();
+ delay(100);
+}
